@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>2027 跨年倒數</title>
+  <style>
+    :root {
+      --bg-color: #05070a;
+      --text-primary: #f4f7fb;
+      --text-muted: #6c7a89;
+      --accent-6: #ff4757;
+      --accent-7: #00d2d3;
+      --border-color: rgba(255, 255, 255, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      background-image:
+        radial-gradient(circle at 50% 35%, rgba(0, 210, 211, 0.07) 0%, transparent 55%),
+        radial-gradient(circle at 50% 65%, rgba(255, 71, 87, 0.05) 0%, transparent 55%);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(1.2rem, 3.5vh, 2.2rem);
+      width: 100%;
+      padding: 1rem;
+      z-index: 1;
+    }
+
+    /* 年份區域 */
+    .year-display {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(5rem, 18vw, 12.5rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      position: relative;
+      text-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    .year-static {
+      display: inline-block;
+    }
+
+    .slot-wrapper {
+      display: inline-block;
+      position: relative;
+      width: 0.68em;
+      height: 1.05em;
+      overflow: hidden;
+      vertical-align: middle;
+    }
+
+    .digit {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      will-change: transform, filter, opacity;
+    }
+
+    .digit-6 {
+      color: var(--text-primary);
+    }
+
+    .digit-7 {
+      color: var(--accent-7);
+    }
+
+    /* 倒數計時 */
+    .countdown {
+      display: flex;
+      align-items: baseline;
+      gap: clamp(0.6rem, 2.5vw, 1.5rem);
+      font-variant-numeric: tabular-nums;
+      font-weight: 300;
+      letter-spacing: 0.06em;
+      color: rgba(244, 247, 251, 0.88);
+    }
+
+    .time-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: clamp(2.8rem, 8.5vw, 5rem);
+    }
+
+    .time-value {
+      font-size: clamp(1.6rem, 4.8vw, 3rem);
+      font-weight: 600;
+      line-height: 1.1;
+    }
+
+    .time-label {
+      font-size: clamp(0.58rem, 1.3vw, 0.72rem);
+      color: var(--text-muted);
+      letter-spacing: 0.2em;
+      margin-top: 0.25rem;
+      text-transform: uppercase;
+    }
+
+    .time-sep {
+      font-size: clamp(1.3rem, 3.8vw, 2.2rem);
+      color: var(--text-muted);
+      transform: translateY(-0.5rem);
+      opacity: 0.5;
+    }
+
+    .celebration-text {
+      font-size: clamp(1.2rem, 3vw, 2rem);
+      letter-spacing: 0.45em;
+      color: var(--accent-7);
+      font-weight: 600;
+      text-transform: uppercase;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.8s ease, transform 0.8s ease;
+      text-shadow: 0 0 24px rgba(0, 210, 211, 0.5);
+    }
+
+    .celebration-text.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* 下方大型鏡頭畫面（唯一元素） */
+    .cam-stage {
+      position: relative;
+      width: min(88vw, 540px);
+      aspect-ratio: 4 / 3;
+      max-height: 44dvh;
+      border-radius: 22px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-color);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.8s ease;
+    }
+
+    #cam-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      display: block;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    .cam-stage.active #cam-video {
+      opacity: 1;
+    }
+
+    /* 未開啟鏡頭時顯示簡潔啟動提示 */
+    .cam-overlay-prompt {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.6rem;
+      color: rgba(244, 247, 251, 0.85);
+      background: rgba(5, 7, 10, 0.45);
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      transition: opacity 0.25s ease;
+      text-align: center;
+      padding: 1rem;
+    }
+
+    .cam-overlay-sub {
+      font-size: 0.78rem;
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+
+    .cam-stage.active .cam-overlay-prompt {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* 鏡頭中線與左右區域標記 */
+    .cam-split-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 1px;
+      background: rgba(255, 255, 255, 0.22);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .cam-stage.active .cam-split-line {
+      opacity: 1;
+    }
+
+    .cam-zone-label {
+      position: absolute;
+      bottom: 12px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(4px);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .cam-stage.active .cam-zone-label {
+      opacity: 0.9;
+    }
+
+    .cam-zone-left {
+      left: 14px;
+      color: var(--accent-7);
+    }
+
+    .cam-zone-right {
+      right: 14px;
+      color: var(--accent-6);
+    }
+
+    /* 設定面板 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-panel {
+      background: #0f141c;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      padding: 1.8rem;
+      width: min(92vw, 380px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+      display: flex;
+      flex-direction: column;
+      gap: 1.2rem;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-title {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.3rem;
+      cursor: pointer;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .field-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .datetime-input {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 0.65rem 0.8rem;
+      color: var(--text-primary);
+      font-size: 0.95rem;
+      outline: none;
+      color-scheme: dark;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    .btn-primary,
+    .btn-secondary {
+      flex: 1;
+      padding: 0.65rem 1rem;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+    }
+
+    .btn-primary {
+      background: var(--accent-7);
+      color: #05070a;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .status-tag {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .status-tag.simulated {
+      color: var(--accent-7);
+    }
+
+    body.completed .cam-stage {
+      opacity: 0.2;
+      pointer-events: none;
+    }
+
+    body.completed .countdown {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <main class="stage">
+    <!-- 中央大型年份 -->
+    <div class="year-display" aria-label="年份顯示">
+      <span class="year-static">202</span>
+      <span class="slot-wrapper">
+        <span class="digit digit-6" id="hero-6">6</span>
+        <span class="digit digit-7" id="hero-7">7</span>
+      </span>
+    </div>
+
+    <!-- 倒數計時 -->
+    <div class="countdown" id="countdown-container">
+      <div class="time-block">
+        <span class="time-value" id="cd-days">00</span>
+        <span class="time-label">DAYS</span>
+      </div>
+      <span class="time-sep">:</span>
+      <div class="time-block">
+        <span class="time-value" id="cd-hours">00</span>
+        <span class="time-label">HRS</span>
+      </div>
+      <span class="time-sep">:</span>
+      <div class="time-block">
+        <span class="time-value" id="cd-mins">00</span>
+        <span class="time-label">MIN</span>
+      </div>
+      <span class="time-sep">:</span>
+      <div class="time-block">
+        <span class="time-value" id="cd-secs">00</span>
+        <span class="time-label">SEC</span>
+      </div>
+    </div>
+
+    <div class="celebration-text" id="celebration-text">HAPPY NEW YEAR</div>
+
+    <!-- 下方只保留放大鏡頭畫面 -->
+    <div class="cam-stage" id="cam-stage" role="button" tabindex="0" aria-label="點擊開啟鏡頭偵測">
+      <video id="cam-video" playsinline muted autoplay></video>
+      <div class="cam-split-line"></div>
+      <span class="cam-zone-label cam-zone-left">7</span>
+      <span class="cam-zone-label cam-zone-right">6</span>
+      <div class="cam-overlay-prompt" id="cam-overlay-prompt">
+        <div>點擊開啟鏡頭</div>
+        <div class="cam-overlay-sub">揮動偵測（0.5 秒沒動靜歸位）・搖晃手機或按 H 設定</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 隱藏動態偵測畫布 -->
+  <canvas id="motion-canvas" width="96" height="64" style="display:none;"></canvas>
+
+  <!-- 設定面板（按 H 或搖晃手機開啟 / Esc 關閉） -->
+  <div class="modal-backdrop" id="settings-modal" aria-hidden="true">
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header">
+        <div class="modal-title" id="modal-title">時間設定</div>
+        <button class="modal-close" id="close-settings-btn" type="button" aria-label="關閉">&times;</button>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="sim-time-input">模擬目前時間（本地時間）</label>
+        <input class="datetime-input" type="datetime-local" id="sim-time-input" step="1" />
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-primary" id="apply-time-btn" type="button">套用時間</button>
+        <button class="btn-secondary" id="reset-time-btn" type="button">恢復真實時間</button>
+      </div>
+
+      <div class="status-tag" id="time-mode-status">目前使用：系統真實時間</div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // 1. DOM 元素
+      // ============================================================
+      const hero6 = document.getElementById('hero-6');
+      const hero7 = document.getElementById('hero-7');
+
+      const cdDays = document.getElementById('cd-days');
+      const cdHours = document.getElementById('cd-hours');
+      const cdMins = document.getElementById('cd-mins');
+      const cdSecs = document.getElementById('cd-secs');
+      const celebrationText = document.getElementById('celebration-text');
+
+      const camStage = document.getElementById('cam-stage');
+      const camVideo = document.getElementById('cam-video');
+      const camOverlayPrompt = document.getElementById('cam-overlay-prompt');
+      const motionCanvas = document.getElementById('motion-canvas');
+      const motionCtx = motionCanvas.getContext('2d', { willReadFrequently: true });
+
+      const settingsModal = document.getElementById('settings-modal');
+      const closeSettingsBtn = document.getElementById('close-settings-btn');
+      const simTimeInput = document.getElementById('sim-time-input');
+      const applyTimeBtn = document.getElementById('apply-time-btn');
+      const resetTimeBtn = document.getElementById('reset-time-btn');
+      const timeModeStatus = document.getElementById('time-mode-status');
+
+      // ============================================================
+      // 2. 跨年目標時間（本地時間 2027-01-01 00:00:00）
+      // ============================================================
+      const TARGET_TIMESTAMP = new Date(2027, 0, 1, 0, 0, 0, 0).getTime();
+      let isSimulatedTime = false;
+      let simTimeOffsetMs = 0;
+
+      function getCurrentTimeMs() {
+        return Date.now() + (isSimulatedTime ? simTimeOffsetMs : 0);
+      }
+
+      function toLocalDateTimeInputValue(ms) {
+        const d = new Date(ms);
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      // ============================================================
+      // 3. 競爭動畫物理參數（0.5 秒沒動靜立刻歸位）
+      // ============================================================
+      const MAX_PRE_NEW_YEAR_PROGRESS = 0.87;
+      const RETURN_DELAY_MS = 500;
+      const RETURN_DURATION_MS = 1200;
+
+      let progress = 0;
+      let velocity = 0;
+
+      let lastInputTime = 0;
+      let lastInputKey = null;
+
+      let isReturning = false;
+      let returnStartTime = 0;
+      let returnStartProgress = 0;
+
+      let shakeIntensity = 0;
+      let glowPulse = 0;
+      let activeColorMode = 'neutral';
+
+      let isNewYearCompleted = false;
+      let isTransitioningTo2027 = false;
+      let transitionStartTime = 0;
+      let transitionStartProgress = 0;
+      const FINAL_HANDOFF_DURATION_MS = 720;
+
+      // ============================================================
+      // 4. 觸發競爭動作
+      // ============================================================
+      function triggerAction(key, strength = 1) {
+        if (isNewYearCompleted || isTransitioningTo2027) return;
+        if (settingsModal.classList.contains('open')) return;
+
+        const now = performance.now();
+
+        if (isReturning) {
+          isReturning = false;
+          velocity = 0;
+        }
+
+        const isAlternating = key !== lastInputKey;
+        const deltaSinceLast = now - lastInputTime;
+        const rhythmBonus = isAlternating && deltaSinceLast < 500 ? 1.25 : 1.0;
+
+        lastInputKey = key;
+        lastInputTime = now;
+
+        if (key === '6') {
+          const distanceToWall = Math.max(0.02, MAX_PRE_NEW_YEAR_PROGRESS - progress);
+          const resistance = Math.pow(distanceToWall / MAX_PRE_NEW_YEAR_PROGRESS, 0.72);
+          const impulse = (0.85 * strength) * rhythmBonus * (0.28 + 0.72 * resistance);
+
+          velocity += impulse * 1.45;
+          shakeIntensity = Math.min(1, shakeIntensity + 0.35 + (progress / MAX_PRE_NEW_YEAR_PROGRESS) * 0.4);
+          glowPulse = Math.min(1, glowPulse + 0.7);
+          activeColorMode = '6';
+        } else if (key === '7') {
+          const pullStrength = (0.55 * strength) * rhythmBonus;
+          const depthFactor = 0.45 + 0.55 * progress;
+
+          velocity -= pullStrength * 0.92 * depthFactor;
+          shakeIntensity = Math.min(1, shakeIntensity + 0.3 + depthFactor * 0.3);
+          glowPulse = Math.min(1, glowPulse + 0.6);
+          activeColorMode = '7';
+        }
+      }
+
+      // ============================================================
+      // 5. 鏡頭動態偵測（幀差法：右半區 = 6，左半區 = 7）
+      // ============================================================
+      let camStream = null;
+      let isCamActive = false;
+      let prevFrameData = null;
+      let lastMotionTriggerMs = 0;
+
+      const MOTION_PIXEL_DIFF = 28;
+      const MOTION_SCORE_THRESHOLD = 18;
+      const MOTION_COOLDOWN_MS = 90;
+
+      async function requestShakePermissionIfNeeded() {
+        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+          try {
+            await DeviceMotionEvent.requestPermission();
+          } catch (_) {
+            // 使用者拒絕搖晃權限時仍可透過按 H 開啟設定
+          }
+        }
+      }
+
+      async function startCamera() {
+        // 一併請求 iOS 搖晃偵測權限（必須在使用者點擊事件內觸發）
+        requestShakePermissionIfNeeded();
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          camOverlayPrompt.innerHTML = '<div>此瀏覽器不支援鏡頭</div><div class="cam-overlay-sub">請確認使用 Chrome / Safari</div>';
+          return;
+        }
+        try {
+          camStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+            audio: false
+          });
+          camVideo.srcObject = camStream;
+          await camVideo.play();
+          isCamActive = true;
+          prevFrameData = null;
+          camStage.classList.add('active');
+        } catch (err) {
+          camOverlayPrompt.innerHTML = '<div>無法取得鏡頭權限</div><div class="cam-overlay-sub">請確認使用 https 或 localhost 開啟</div>';
+        }
+      }
+
+      camStage.addEventListener('click', () => {
+        if (!isCamActive) startCamera();
+      });
+
+      function detectCameraMotion(perfNow) {
+        if (!isCamActive || camVideo.readyState < 2) return;
+
+        const w = motionCanvas.width;
+        const h = motionCanvas.height;
+
+        motionCtx.save();
+        motionCtx.translate(w, 0);
+        motionCtx.scale(-1, 1);
+        motionCtx.drawImage(camVideo, 0, 0, w, h);
+        motionCtx.restore();
+
+        const currData = motionCtx.getImageData(0, 0, w, h).data;
+        if (!prevFrameData) {
+          prevFrameData = new Uint8ClampedArray(currData);
+          return;
+        }
+
+        let leftMotion = 0;
+        let rightMotion = 0;
+        const halfW = w / 2;
+
+        for (let y = 0; y < h; y += 2) {
+          for (let x = 0; x < w; x += 2) {
+            const idx = (y * w + x) * 4;
+            const prevLuma = prevFrameData[idx] * 0.3 + prevFrameData[idx + 1] * 0.59 + prevFrameData[idx + 2] * 0.11;
+            const currLuma = currData[idx] * 0.3 + currData[idx + 1] * 0.59 + currData[idx + 2] * 0.11;
+            const diff = Math.abs(currLuma - prevLuma);
+
+            if (diff > MOTION_PIXEL_DIFF) {
+              if (x < halfW) leftMotion += diff;
+              else rightMotion += diff;
+            }
+          }
+        }
+
+        prevFrameData.set(currData);
+
+        const sampleCount = (w / 2) * (h / 2) / 2;
+        const leftScore = leftMotion / sampleCount;
+        const rightScore = rightMotion / sampleCount;
+
+        if (perfNow - lastMotionTriggerMs < MOTION_COOLDOWN_MS) return;
+
+        if (rightScore > MOTION_SCORE_THRESHOLD || leftScore > MOTION_SCORE_THRESHOLD) {
+          lastMotionTriggerMs = perfNow;
+          if (rightScore >= leftScore) {
+            triggerAction('6', Math.min(1.6, rightScore / 35));
+          } else {
+            triggerAction('7', Math.min(1.6, leftScore / 35));
+          }
+        }
+      }
+
+      // ============================================================
+      // 6. 搖晃手機開啟設定面板 + 鍵盤備援
+      // ============================================================
+      const SHAKE_THRESHOLD = 18;      // 加速度變化門檻
+      const SHAKE_COOLDOWN_MS = 1200;  // 防止重複開關
+      let lastShakeTime = 0;
+      let lastAccel = { x: null, y: null, z: null };
+
+      window.addEventListener('devicemotion', (e) => {
+        const acc = e.accelerationIncludingGravity || e.acceleration;
+        if (!acc || acc.x == null || acc.y == null || acc.z == null) return;
+
+        if (lastAccel.x === null) {
+          lastAccel = { x: acc.x, y: acc.y, z: acc.z };
+          return;
+        }
+
+        const delta = Math.abs(acc.x - lastAccel.x) + Math.abs(acc.y - lastAccel.y) + Math.abs(acc.z - lastAccel.z);
+        lastAccel = { x: acc.x, y: acc.y, z: acc.z };
+
+        const now = performance.now();
+        if (delta > SHAKE_THRESHOLD && now - lastShakeTime > SHAKE_COOLDOWN_MS) {
+          lastShakeTime = now;
+          if (settingsModal.classList.contains('open')) {
+            closeSettingsModal();
+          } else {
+            openSettingsModal();
+          }
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat) return;
+
+        if (e.key === 'h' || e.key === 'H') {
+          if (!settingsModal.classList.contains('open')) {
+            e.preventDefault();
+            openSettingsModal();
+          }
+          return;
+        }
+
+        if (e.key === 'Escape') {
+          if (settingsModal.classList.contains('open')) {
+            e.preventDefault();
+            closeSettingsModal();
+          }
+          return;
+        }
+
+        if (e.key === '6' || e.key === '7') {
+          triggerAction(e.key, 1);
+        }
+      });
+
+      // ============================================================
+      // 7. 設定面板
+      // ============================================================
+      function openSettingsModal() {
+        simTimeInput.value = toLocalDateTimeInputValue(getCurrentTimeMs());
+        settingsModal.classList.add('open');
+        settingsModal.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeSettingsModal() {
+        settingsModal.classList.remove('open');
+        settingsModal.setAttribute('aria-hidden', 'true');
+      }
+
+      closeSettingsBtn.addEventListener('click', closeSettingsModal);
+      settingsModal.addEventListener('click', (e) => {
+        if (e.target === settingsModal) closeSettingsModal();
+      });
+
+      applyTimeBtn.addEventListener('click', () => {
+        const val = simTimeInput.value;
+        if (!val) return;
+        const parsedMs = new Date(val).getTime();
+        if (Number.isNaN(parsedMs)) return;
+
+        isSimulatedTime = true;
+        simTimeOffsetMs = parsedMs - Date.now();
+        timeModeStatus.textContent = '目前使用：模擬時間（持續流動中）';
+        timeModeStatus.classList.add('simulated');
+
+        if (parsedMs < TARGET_TIMESTAMP) resetToPreNewYearState();
+        closeSettingsModal();
+      });
+
+      resetTimeBtn.addEventListener('click', () => {
+        isSimulatedTime = false;
+        simTimeOffsetMs = 0;
+        timeModeStatus.textContent = '目前使用：系統真實時間';
+        timeModeStatus.classList.remove('simulated');
+
+        if (getCurrentTimeMs() < TARGET_TIMESTAMP) resetToPreNewYearState();
+        closeSettingsModal();
+      });
+
+      function resetToPreNewYearState() {
+        isNewYearCompleted = false;
+        isTransitioningTo2027 = false;
+        document.body.classList.remove('completed');
+        celebrationText.classList.remove('visible');
+        progress = 0;
+        velocity = 0;
+        isReturning = false;
+      }
+
+      // ============================================================
+      // 8. 主動畫迴圈
+      // ============================================================
+      let lastFrameTime = performance.now();
+
+      function easeOutCubic(t) {
+        return 1 - Math.pow(1 - t, 3);
+      }
+
+      function easeInOutCubic(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      function updateCountdownAndCheckNewYear(nowMs, perfNow) {
+        const remainingMs = TARGET_TIMESTAMP - nowMs;
+
+        if (remainingMs <= 0) {
+          if (!isNewYearCompleted && !isTransitioningTo2027) {
+            isTransitioningTo2027 = true;
+            isReturning = false;
+            velocity = 0;
+            transitionStartTime = perfNow;
+            transitionStartProgress = progress;
+          }
+          cdDays.textContent = '00';
+          cdHours.textContent = '00';
+          cdMins.textContent = '00';
+          cdSecs.textContent = '00';
+          return;
+        }
+
+        const totalSeconds = Math.ceil(remainingMs / 1000);
+        const days = Math.floor(totalSeconds / 86400);
+        const hours = Math.floor((totalSeconds % 86400) / 3600);
+        const mins = Math.floor((totalSeconds % 3600) / 60);
+        const secs = totalSeconds % 60;
+
+        cdDays.textContent = String(days).padStart(2, '0');
+        cdHours.textContent = String(hours).padStart(2, '0');
+        cdMins.textContent = String(mins).padStart(2, '0');
+        cdSecs.textContent = String(secs).padStart(2, '0');
+      }
+
+      function animate(perfNow) {
+        const dt = Math.min(0.05, (perfNow - lastFrameTime) / 1000);
+        lastFrameTime = perfNow;
+
+        detectCameraMotion(perfNow);
+        updateCountdownAndCheckNewYear(getCurrentTimeMs(), perfNow);
+
+        if (isTransitioningTo2027) {
+          const elapsed = perfNow - transitionStartTime;
+          const t = Math.min(1, elapsed / FINAL_HANDOFF_DURATION_MS);
+          progress = transitionStartProgress + (1 - transitionStartProgress) * easeOutCubic(t);
+          shakeIntensity = (1 - t) * 0.35;
+          glowPulse = 1 - t * 0.4;
+          activeColorMode = '7';
+
+          if (t >= 1) {
+            progress = 1;
+            isTransitioningTo2027 = false;
+            isNewYearCompleted = true;
+            shakeIntensity = 0;
+            glowPulse = 0.2;
+            document.body.classList.add('completed');
+            celebrationText.classList.add('visible');
+          }
+        } else if (isNewYearCompleted) {
+          progress = 1;
+          shakeIntensity = 0;
+          glowPulse = Math.max(0, glowPulse - dt * 0.5);
+        } else {
+          const timeSinceLastInput = perfNow - lastInputTime;
+
+          // 0.5 秒沒動靜就歸位
+          if (!isReturning && progress > 0.001 && lastInputTime > 0 && timeSinceLastInput >= RETURN_DELAY_MS) {
+            isReturning = true;
+            returnStartTime = perfNow;
+            returnStartProgress = progress;
+            velocity = 0;
+            activeColorMode = 'neutral';
+          }
+
+          if (isReturning) {
+            const returnElapsed = perfNow - returnStartTime;
+            const rt = Math.min(1, returnElapsed / RETURN_DURATION_MS);
+            progress = returnStartProgress * (1 - easeInOutCubic(rt));
+
+            if (rt >= 1) {
+              progress = 0;
+              isReturning = false;
+            }
+          } else {
+            progress += velocity * dt;
+            velocity *= Math.exp(-5.8 * dt);
+
+            if (progress > MAX_PRE_NEW_YEAR_PROGRESS) {
+              const overshoot = progress - MAX_PRE_NEW_YEAR_PROGRESS;
+              progress = MAX_PRE_NEW_YEAR_PROGRESS - overshoot * 0.15;
+              velocity = -Math.abs(velocity) * 0.42 - 0.12;
+              shakeIntensity = Math.min(1, shakeIntensity + 0.5);
+            }
+
+            if (progress < 0) {
+              progress = 0;
+              velocity = 0;
+            }
+          }
+
+          shakeIntensity = Math.max(0, shakeIntensity - dt * 3.8);
+          glowPulse = Math.max(0, glowPulse - dt * 2.6);
+        }
+
+        const microShakeX = shakeIntensity > 0.01 ? (Math.random() - 0.5) * 6 * shakeIntensity : 0;
+        const heroOffset = progress * 105;
+
+        hero6.style.transform = `translate3d(${microShakeX * 0.5}px, ${-heroOffset}%, 0)`;
+        hero6.style.opacity = String(Math.max(0, 1 - progress * 1.15));
+
+        hero7.style.transform = `translate3d(${microShakeX * 0.5}px, ${105 - heroOffset}%, 0)`;
+        hero7.style.opacity = String(Math.min(1, progress * 1.25));
+
+        // 鏡頭外框隨競爭強度發光
+        if (activeColorMode === '6' && glowPulse > 0.02) {
+          camStage.style.borderColor = `rgba(255, 71, 87, ${(0.25 + glowPulse * 0.6).toFixed(3)})`;
+          camStage.style.boxShadow = `0 0 36px rgba(255, 71, 87, ${(glowPulse * 0.4).toFixed(3)}), 0 18px 50px rgba(0, 0, 0, 0.55)`;
+        } else if (activeColorMode === '7' && glowPulse > 0.02) {
+          camStage.style.borderColor = `rgba(0, 210, 211, ${(0.25 + glowPulse * 0.6).toFixed(3)})`;
+          camStage.style.boxShadow = `0 0 36px rgba(0, 210, 211, ${(glowPulse * 0.4).toFixed(3)}), 0 18px 50px rgba(0, 0, 0, 0.55)`;
+        } else {
+          camStage.style.borderColor = 'rgba(255, 255, 255, 0.14)';
+          camStage.style.boxShadow = '0 18px 50px rgba(0, 0, 0, 0.55)';
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
